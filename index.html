@@ -1,0 +1,238 @@
+/project
+   index.html
+   styles.css
+   script.js
+   questions.json
+   /assets
+       /audio
+       /images
+   database-schema.txt
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioChem Physica</title>
+<link rel="stylesheet" href="styles.css">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="landing" class="screen active">
+    <h1 class="logo">BioChem Physica</h1>
+    <button onclick="startGame()">New Game</button>
+    <button onclick="continueGame()">Continue</button>
+    <button onclick="showLeaderboard()">Leaderboard</button>
+
+    <section class="about">
+        <h2>About the Study</h2>
+        <p>
+        Game-based learning improves engagement, motivation, comprehension,
+        and retention. Interactive simulations allow manipulation of variables,
+        visualization, and active learning. This platform evaluates motivation,
+        usability, interactivity, and learning effectiveness.
+        </p>
+    </section>
+</div>
+
+<div id="game" class="screen">
+    <div id="hud">
+        <span>XP: <span id="xp">0</span></span>
+        <span>Level: <span id="level">1</span></span>
+        <span>Accuracy: <span id="accuracy">0%</span></span>
+        <span>Combo: <span id="combo">0</span></span>
+    </div>
+
+    <div id="scene"></div>
+    <div id="dialogue"></div>
+</div>
+
+<div id="leaderboard" class="screen">
+    <h2>Leaderboard</h2>
+    <ul id="leaderboardList"></ul>
+    <button onclick="backToMenu()">Back</button>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(#1b3b2f, #0f1e1a);
+    color: white;
+}
+
+.logo {
+    font-family: 'Press Start 2P', cursive;
+    font-size: 28px;
+    text-align: center;
+    margin-top: 40px;
+}
+
+.screen { display: none; padding: 20px; }
+.active { display: block; }
+
+button {
+    display: block;
+    margin: 10px auto;
+    padding: 12px 20px;
+    background: #0ff;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: gold;
+}
+
+#hud {
+    display: flex;
+    justify-content: space-around;
+    background: rgba(0,0,0,0.5);
+    padding: 10px;
+}
+
+#scene {
+    height: 400px;
+    background: url('assets/images/forest.png') center/cover;
+}
+
+#dialogue {
+    background: rgba(0,0,0,0.7);
+    padding: 15px;
+    min-height: 100px;
+}let xp = 0;
+let level = 1;
+let correct = 0;
+let wrong = 0;
+let combo = 0;
+
+function startGame(){
+    switchScreen("game");
+    showQuestion("biology");
+}
+
+function continueGame(){
+    const save = JSON.parse(localStorage.getItem("save"));
+    if(save){
+        xp = save.xp;
+        level = save.level;
+        correct = save.correct;
+        wrong = save.wrong;
+        updateHUD();
+        switchScreen("game");
+    }
+}
+
+function switchScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+function updateHUD(){
+    document.getElementById("xp").innerText = xp;
+    document.getElementById("level").innerText = level;
+    let total = correct + wrong;
+    let accuracy = total ? Math.round((correct/total)*100) : 0;
+    document.getElementById("accuracy").innerText = accuracy + "%";
+    document.getElementById("combo").innerText = combo;
+}
+
+async function showQuestion(subject){
+    const data = await fetch("questions.json").then(res=>res.json());
+    const questions = data[subject];
+    const q = questions[Math.floor(Math.random()*questions.length)];
+
+    let dialogue = document.getElementById("dialogue");
+    dialogue.innerHTML = `<p>${q.question}</p>`;
+
+    q.options.forEach((opt, i)=>{
+        let btn = document.createElement("button");
+        btn.innerText = opt;
+        btn.onclick = ()=>checkAnswer(i, q);
+        dialogue.appendChild(btn);
+    });
+}
+
+function checkAnswer(index, q){
+    if(index === q.answer){
+        xp += 10;
+        correct++;
+        combo++;
+        if(xp % 100 === 0) level++;
+        alert("Correct! " + q.explanation);
+    } else {
+        wrong++;
+        combo = 0;
+        alert("Wrong! " + q.explanation);
+    }
+
+    updateHUD();
+    saveGame();
+    showQuestion("chemistry");
+}
+
+function saveGame(){
+    localStorage.setItem("save", JSON.stringify({
+        xp, level, correct, wrong
+    }));
+}
+
+function showLeaderboard(){
+    switchScreen("leaderboard");
+    let data = JSON.parse(localStorage.getItem("leaderboard")) || [];
+    let list = document.getElementById("leaderboardList");
+    list.innerHTML = "";
+    data.sort((a,b)=>b.xp-a.xp);
+    data.forEach(p=>{
+        let li = document.createElement("li");
+        li.innerText = `${p.name} - Level ${p.level} - XP ${p.xp}`;
+        list.appendChild(li);
+    });
+}
+
+function backToMenu(){
+    switchScreen("landing");
+}{
+  "biology": [
+    {
+      "question": "What is the basic unit of life?",
+      "options": ["Atom","Cell","Organ","Tissue"],
+      "answer": 1,
+      "explanation": "The cell is the smallest functional unit of life."
+    }
+  ],
+  "chemistry": [
+    {
+      "question": "Atomic number represents?",
+      "options": ["Protons","Neutrons","Electrons","Mass"],
+      "answer": 0,
+      "explanation": "Atomic number equals number of protons."
+    }
+  ],
+  "physics": [
+    {
+      "question": "Force formula?",
+      "options": ["F=ma","F=mv","F=m/a","F=a/m"],
+      "answer": 0,
+      "explanation": "Newton's Second Law."
+    }
+  ]
+}TABLE Users
+- id
+- name
+- level
+- xp
+- accuracy
+- created_at
+
+TABLE SurveyResponses
+- user_id
+- pre_motivation_score
+- post_motivation_score
+- usability
+- interactivity
+- visual_appeal
+- open_feedback
